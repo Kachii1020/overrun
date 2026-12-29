@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Overrun
 
-## Getting Started
+Your team's ten-minute talk took 11:24. Overrun works out who cuts what, so nobody has to argue about it.
 
-First, run the development server:
+1. **Rehearse.** One person taps when the speaker changes.
+2. **Split the cut.** Everyone opens the same link and sees how many seconds to cut, and why.
+3. **Go live.** If someone runs late on the day, the time that remains is split again while they are still talking.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+There are no accounts. Whoever has the link can see and change the talk.
+
+## How the cut is split
+
+The rules are plain arithmetic in [`lib/allocate.ts`](lib/allocate.ts) and [`lib/live.ts`](lib/live.ts):
+
+- Speakers who ran past their own plan give that time back first.
+- Whatever is still left is shared in proportion to how long each person spoke.
+- Parts marked "Don't cut this part" are never cut.
+- Nobody loses more than a set share of their time, 30% unless the team changes it.
+- If the talk still can't fit, the app says by how much instead of hiding it.
+- Live, a speaker's time is settled the moment they start. Only people still waiting are re-split.
+
+## Built with
+
+Next.js on AWS Amplify, with Amplify's managed Postgres through `@aws-amplifygen3/db-js`. Phones stay in step by
+polling, and every start and speaker change is timed by the database clock. Two people tapping at once move the talk on
+only once.
+
+## Run it
+
+You need Node 24, Docker and the AWS CLI v2.
+
+```sh
+npm install
+aws amplifygen3 local run
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+To use any other Postgres, apply the files in `migrations/`, then:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sh
+DEV_DATABASE_URL=postgres://user@localhost:5432/overrun npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Test it
 
-## Learn More
+```sh
+npm test             # the splitting rules
+npm run test:e2e     # several phones in one talk, against http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+## License
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[MIT](LICENSE)

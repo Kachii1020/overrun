@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+/.amplify/
+
+.secrets/
+/amplify.local.json
+
+/shots/
+/test-results/
+/playwright-report/

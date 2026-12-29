@@ -1,69 +1,28 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { Start } from "@/components/start";
+import { Strip } from "@/components/strip";
+import { allocate } from "@/lib/allocate";
+import { sampleSections, sampleSpent } from "@/lib/sample";
 
 export default function Home() {
+  const { cuts } = allocate(sampleSections, sampleSpent, 600, 30);
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="page home">
+      <p className="brand">Overrun</p>
+      <h1>Your talk ran 1:24 over. Who cuts what?</h1>
+      <Strip
+        limitSec={600}
+        parts={sampleSections.map((s, i) => ({
+          id: s.id,
+          speaker: s.speaker,
+          keepSec: cuts[i].targetSec,
+          cutSec: cuts[i].spentSec - cuts[i].targetSec,
+        }))}
+      />
+      <p className="lede">
+        Time one rehearsal. Everyone gets their own number of seconds to cut and the reason for it. On the day, if
+        someone runs late, the time that remains is split again while they are still talking.
+      </p>
+      <Start />
+    </main>
   );
 }
