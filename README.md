@@ -1,5 +1,7 @@
 # Overrun
 
+[![check](https://github.com/Kachii1020/overrun/actions/workflows/check.yml/badge.svg)](https://github.com/Kachii1020/overrun/actions/workflows/check.yml)
+
 Your team's ten-minute talk took 11:24. Overrun works out who cuts what, so nobody has to argue about it.
 
 Try it: https://overrun.amplify.app (choose "Try it with a sample team")
@@ -15,6 +17,10 @@ A phone on the table can follow the script and change speakers by itself, so nob
 
 There are no accounts. Whoever has the link can see and change the talk.
 
+![Three phone screens: the talk ran 1:24 over, Mina is asked to cut 43 seconds, and her script with sentences crossed out until 43 seconds are found](docs/cut.png)
+
+![Three phones during the live talk: Mina is 16 seconds late, and Ken and Tomas see their shorter times and which sentences to leave out](docs/live.png)
+
 ## How the cut is split
 
 The rules are plain arithmetic in [`lib/allocate.ts`](lib/allocate.ts) and [`lib/live.ts`](lib/live.ts):
@@ -29,6 +35,8 @@ The rules are plain arithmetic in [`lib/allocate.ts`](lib/allocate.ts) and [`lib
 ## How a script gets shorter
 
 A language model is good at telling which sentence matters and bad at hitting 1:52. So the two jobs are apart:
+
+![Gemini gives each sentence a worth, arithmetic picks what fits the time, and the phone picks again when someone runs late](docs/how.png)
 
 - **The model judges.** Once per script, Gemini gives every sentence a worth, the sentence it depends on, and a version
   with words taken out ([`lib/judge.ts`](lib/judge.ts)).
