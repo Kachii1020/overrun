@@ -4,10 +4,18 @@ vi.mock("server-only", () => ({}));
 vi.mock("./db", () => ({ query: async () => [{ calls: 1 }] }));
 const { judge, readAnswer, safeShort } = await import("./judge");
 
-it("turns down short versions that say something new", () => {
-  const original = "We talked to sixty two riders, and we bought a lot of terrible coffee.";
-  expect(safeShort(original, "We talked to sixty two riders.")).toBe("We talked to sixty two riders.");
-  for (const bad of ["We talked to seventy riders.", "We talked to 62 riders.", "We talked to riders with Maria.", "We talked. We drank.", "No full stop", "", original])
+it("lets a short version take words out, never put words in", () => {
+  const original = "We will measure one number, which is how long people wait without knowing.";
+  expect(safeShort(original, "We will measure how long people wait without knowing.")).not.toBe("");
+  for (const bad of [
+    "We will measure average wait times.", // new words
+    "We will measure how long people wait.", // no longer the same claim
+    "We measure two numbers.",
+    "People wait without knowing how long.", // another order
+    "We will measure", // unfinished
+    "",
+    original,
+  ])
     expect(safeShort(original, bad)).toBe("");
 });
 

@@ -15,7 +15,8 @@ function value(sentences: string[], judged: Judgement[], choices: Choice[]) {
     if (parent >= 0 && choices[parent] === "drop") return null;
     if (c === "short" && !judged[i].short) return null;
     words += wordsOf(c === "keep" ? sentences[i] : judged[i].short).length;
-    worth += (judged[i].worth + 0.01) * (c === "keep" ? 1 : 0.85);
+    const full = judged[i].worth + 0.01;
+    worth += c === "keep" ? full : full * 0.85 - 0.5;
   }
   return { words, worth };
 }

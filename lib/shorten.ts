@@ -13,8 +13,8 @@ export type Judgement = {
 export type Choice = "keep" | "short" | "drop";
 
 const count = (text: string) => wordsOf(text).length;
-/** A short version says a little less than the full one. */
-const SHORT = 0.85;
+/** A short version says a little less, and is one more change to remember on stage. */
+const shortWorth = (worth: number) => worth * 0.85 - 0.5;
 
 /**
  * Picks what to keep, shorten and drop so that the script fits `room` words and loses the least.
@@ -47,8 +47,8 @@ export function shorten(sentences: string[], judged: Judgement[], room: number):
     for (let w = 0; w <= size; w++) {
       let top = best[skip[k]][w];
       let choice: Choice = "drop";
-      if (short > 0 && short < full[i] && short <= w && best[k + 1][w - short] + worth * SHORT > top) {
-        top = best[k + 1][w - short] + worth * SHORT;
+      if (short > 0 && short < full[i] && short <= w && best[k + 1][w - short] + shortWorth(worth) > top) {
+        top = best[k + 1][w - short] + shortWorth(worth);
         choice = "short";
       }
       if (full[i] <= w && best[k + 1][w - full[i]] + worth > top) {
