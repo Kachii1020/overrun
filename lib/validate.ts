@@ -28,6 +28,7 @@ export function parseDraft(body: unknown): Draft {
       title: text(s.title, `Part ${i + 1}`, 60, false),
       planSec: whole(s.planSec, `Time for part ${i + 1} in seconds`, 1, 7200),
       locked: s.locked === true,
+      script: text(s.script, `Script ${i + 1}`, 4000, false),
     };
   });
   return {

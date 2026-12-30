@@ -126,3 +126,37 @@ test("a wrong link says so, and the API refuses bad input", async ({ page, reque
   expect((await request.post("/api/talks", { data: "not json" })).status()).toBe(400);
   expect((await request.post("/api/talks/aaaaaaaaaaaa/run", { data: { do: "start", kind: "live" } })).status()).toBe(404);
 });
+
+test("a listening phone moves the talk on by itself", async ({ browser }) => {
+  const context = await browser.newContext(phone);
+  // Stands in for the browser's speech recognition: the test decides what is "heard".
+  await context.addInitScript(() => {
+    class Ears {
+      onresult?: (e: unknown) => void;
+      start() {
+        (window as any).say = (text: string) =>
+          this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] });
+      }
+      abort() {}
+    }
+    (window as any).webkitSpeechRecognition = Ears;
+    (window as any).SpeechRecognition = Ears;
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try it with a sample team" }).click();
+  await page.getByRole("button", { name: "Use these times" }).click();
+  await page.getByRole("button", { name: "Start a rehearsal" }).click();
+  await page.getByRole("button", { name: "Listen and switch speakers for me" }).click();
+  await shot(page, "12-listening");
+  await page.evaluate(() => (window as any).say("last month i waited fifty minutes for a night bus that never came"));
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole("heading", { name: "Mina" })).toBeVisible();
+  await page.evaluate(() =>
+    (window as any).say(
+      "last month i waited fifty minutes for a night bus that never came we spent three weeks riding the night bus and we talked to sixty two riders almost all of them told us the same thing",
+    ),
+  );
+  await expect(page.getByRole("heading", { name: "Ken" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sofia starts" })).toBeVisible();
+});

@@ -72,6 +72,15 @@ export function PlanForm({ draft, action, busy, error, onSave, onCancel }: Props
               What they cover
               <input value={r.title} onChange={(e) => set(i, { title: e.target.value })} maxLength={60} />
             </label>
+            <label className="wide">
+              Script or notes
+              <textarea
+                value={r.script ?? ""}
+                onChange={(e) => set(i, { script: e.target.value })}
+                maxLength={4000}
+                rows={3}
+              />
+            </label>
             <div className="row-tools">
               <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move part ${i + 1} up`}>
                 Up
@@ -96,6 +105,7 @@ export function PlanForm({ draft, action, busy, error, onSave, onCancel }: Props
           </li>
         ))}
       </ol>
+      <p>With a script or notes for every part, a phone can listen and switch speakers by itself.</p>
       <button
         type="button"
         className="link"

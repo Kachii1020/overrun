@@ -33,7 +33,7 @@ export type Draft = Pick<Talk, "title" | "limitSec" | "capPct" | "sections">;
 /** Everything a teammate can do besides editing the plan. */
 export type Action =
   | { do: "start"; kind: Run["kind"]; fast?: boolean }
-  | { do: "next"; run: string; from: number }
+  | { do: "next"; run: string; from: number; agoSec?: number }
   | { do: "stop"; run: string }
   | { do: "lock"; run: string; id: string; locked: boolean }
   | { do: "cap"; capPct: number }

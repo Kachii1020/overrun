@@ -6,6 +6,8 @@ export type Section = {
   title: string;
   planSec: number;
   locked: boolean;
+  /** What this person plans to say, in full or as notes. Lets a phone follow along. */
+  script?: string;
 };
 
 export type Cut = {

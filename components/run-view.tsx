@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { clock, gel, words } from "@/lib/format";
 import { liveState } from "@/lib/live";
+import { useListener } from "@/lib/use-listener";
 import type { Action, Run, Talk } from "@/lib/types";
 import { Clock } from "./clock";
 import { Strip } from "./strip";
@@ -55,6 +56,7 @@ export function RunView({ talk, run, readAt, me, busy, act, children }: Props) {
   const { sections, marks } = run;
   const state = liveState(sections, marks, elapsed, talk.limitSec, talk.capPct);
   const { current, given } = state;
+  const listener = useListener(talk.sections, current, (agoSec) => act({ do: "next", run: run.id, from: current, agoSec }));
   const speaker = sections[current].speaker;
   const next = sections[current + 1];
   const spoken = elapsed - marks[current];
@@ -149,6 +151,12 @@ export function RunView({ talk, run, readAt, me, busy, act, children }: Props) {
       )}
 
       {children}
+      {listener.problem && <p className="error" role="alert">{listener.problem}</p>}
+      {listener.ready && next && (
+        <button className="listen" onClick={listener.toggle} aria-pressed={listener.on}>
+          {listener.on ? "Listening for the next speaker. Stop" : "Listen and switch speakers for me"}
+        </button>
+      )}
       <button
         className="next"
         disabled={busy}

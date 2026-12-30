@@ -39,6 +39,10 @@ const LOCK = (column: string) => `(
   select jsonb_agg(case when s->>'id' = $3 then jsonb_set(s, '{locked}', to_jsonb($4::boolean)) else s end order by n)
   from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
 
+/** SQL for the sections without their scripts, which runs don't need and shouldn't be compared by. */
+const BARE = (column: string) => `(
+  select jsonb_agg(s - 'script' order by n) from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
+
 /** Keeps a runaway script from filling the free database. */
 async function checkRoom() {
   const [{ n }] = await query<{ n: number }>(
@@ -112,7 +116,7 @@ export async function saveTalk(code: string, version: number, d: Draft): Promise
        select id, sections from talks where code = $1 and version = $2
          and not exists (select 1 from runs where talk_id = talks.id and total_sec is null)
      ), moved_on as (
-       update runs set settled = true from old where talk_id = old.id and old.sections <> $6::jsonb
+       update runs set settled = true from old where talk_id = old.id and ${BARE("old.sections")} <> ${BARE("$6::jsonb")}
      )
      update talks set title = $3, limit_sec = $4, cap_pct = $5, sections = $6, version = version + 1
      from old where talks.id = old.id returning talks.id`,
@@ -129,16 +133,20 @@ export async function act(code: string, a: Action): Promise<void> {
       // Two people tapping start at once share one run.
       await query(
         `insert into runs (talk_id, kind, speed, sections)
-         select id, $2, case when is_sample and $3 then 10 else 1 end, sections from talks where code = $1
+         select id, $2, case when is_sample and $3 then 10 else 1 end, ${BARE("sections")} from talks where code = $1
          on conflict (talk_id) where total_sec is null do nothing`,
         [code, a.kind, a.fast === true],
       );
       return;
     case "next":
       // `from` is the section the tapper saw, so a double tap moves on only once.
+      // A listening phone needs a few words to be sure, so it says how long ago the change was.
       await query(
         `with now_at as (
-           select id, (extract(epoch from clock_timestamp() - started_at) * speed)::numeric(10, 2) as at
+           select id, greatest(
+             (marks->>-1)::numeric,
+             (extract(epoch from clock_timestamp() - started_at) * speed - $4::float8 * speed)::numeric(10, 2)
+           ) as at
            from runs where id::text = $2 and talk_id = ${byCode}
          )
          update runs set
@@ -146,7 +154,7 @@ export async function act(code: string, a: Action): Promise<void> {
            total_sec = case when $3 + 1 < jsonb_array_length(sections) then null else at end
          from now_at
          where runs.id = now_at.id and total_sec is null and jsonb_array_length(marks) = $3::int + 1`,
-        [code, a.run, a.from],
+        [code, a.run, a.from, Math.min(15, Math.max(0, Number(a.agoSec) || 0))],
       );
       return;
     case "stop":
@@ -173,7 +181,11 @@ export async function act(code: string, a: Action): Promise<void> {
       const run = talk?.last;
       if (!talk || !run || run.id !== a.run || run.kind !== "rehearsal") return; // a teammate got there first
       const { cuts } = allocate(run.sections, spentSeconds(run), talk.limitSec, talk.capPct);
-      const next = run.sections.map((s, i) => ({ ...s, planSec: Math.max(1, cuts[i].targetSec) }));
+      const next = run.sections.map((s, i) => ({
+        ...s,
+        planSec: Math.max(1, cuts[i].targetSec),
+        script: talk.sections.find((t) => t.id === s.id)?.script ?? "",
+      }));
       await query(
         `with used as (
            update runs set settled = true where id = $2 and not settled returning talk_id
