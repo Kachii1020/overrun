@@ -30,7 +30,8 @@ many words wrong. The microphone version uses the speech recognition built into 
 
 The sample team needs no microphone. Its ten-minute talk was spoken by synthetic voices, with ad-libs and dropped
 sentences, and heard by a small offline recogniser. [`lib/recording.json`](lib/recording.json) is what that recogniser
-wrote down, mistakes included: at most 69% of the words were right. The app follows it with the same code it uses live.
+wrote down, mistakes included: at most 69% of the words were right. We took out six phrases it had misheard as
+something rude or violent. The app follows it with the same code it uses live.
 
 ## Does re-splitting help?
 
