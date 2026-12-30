@@ -43,7 +43,7 @@ test("the sample team: result, shared lock, apply, live on three phones", async 
   for (const start of ["In the daytime", "You wait ten", "At night the next", "It is cancelled", "The control room has", "We have seen it", "We all did the same", "We looked down"])
     await mina.getByRole("button", { name: new RegExp(`^${start}`) }).click();
   await expect(mina.getByRole("heading", { name: /That's enough/ })).toBeVisible();
-  await expect(tomas.getByText(/Found \d+ seconds to leave out/)).toBeVisible({ timeout: 8000 });
+  await expect(tomas.getByText("Found enough to leave out")).toBeVisible({ timeout: 8000 });
   await shot(mina, "13-trim");
 
   await lead.getByRole("button", { name: "Use these times" }).click();
@@ -150,6 +150,8 @@ test("a new team with scripts sees who cuts what before any rehearsal", async ({
   await a.locator(".line").first().click();
   await expect(a.getByRole("heading", { name: /found/ })).toBeVisible();
   await shot(a, "17-estimate");
+  await a.getByText("Whole team", { exact: true }).click();
+  await expect(a.getByText("still to find in the script")).toHaveCount(1);
   await a.getByRole("button", { name: "Use these times" }).click();
   await expect(a.getByRole("heading", { name: /^The plan/ })).toBeVisible();
   await expect(a.getByText("Rehearsals so far")).toHaveCount(0);

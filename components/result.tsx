@@ -87,8 +87,8 @@ export function Result({ talk, run, me, busy, act, judge, children }: Props) {
                     Don't cut this part
                   </label>
                 )}
-                {s.speaker !== me && found > 0 && cutSec > 0 && (
-                  <p>Found {words(found)} to leave out.</p>
+                {s.speaker !== me && planned.script && cutSec > 0 && (
+                  <p>{found < cutSec ? `${words(cutSec - found)} still to find in the script.` : "Found enough to leave out."}</p>
                 )}
               </div>
               <output>
