@@ -87,9 +87,12 @@ export async function judge(script: string): Promise<Judgement[]> {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: TASK }] },
       contents: [{ role: "user", parts: [{ text: sentences.map((s, i) => `${i + 1}. ${s.trim()}`).join("\n") }] }],
-      generationConfig: { responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: SCHEMA } } },
+      generationConfig: {
+        thinkingConfig: { thinkingLevel: "low" },
+        responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: SCHEMA } },
+      },
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) throw new Error(`The model answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
   const parts = (await response.json())?.candidates?.[0]?.content?.parts as { text?: string }[] | undefined;
