@@ -2,6 +2,8 @@
 
 Your team's ten-minute talk took 11:24. Overrun works out who cuts what, so nobody has to argue about it.
 
+Try it: https://overrun.amplify.app (choose "Try it with a sample team")
+
 1. **Rehearse.** One person taps when the speaker changes.
 2. **Split the cut.** Everyone opens the same link and sees how many seconds to cut, and why.
 3. **Find the sentences.** With a script, ask for a suggestion that fits your seconds, or tap sentences yourself. One tap
