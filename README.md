@@ -4,8 +4,10 @@ Your team's ten-minute talk took 11:24. Overrun works out who cuts what, so nobo
 
 1. **Rehearse.** One person taps when the speaker changes.
 2. **Split the cut.** Everyone opens the same link and sees how many seconds to cut, and why.
-3. **Find the sentences.** With a script, you tap the ones to leave out and watch the seconds add up at your own pace.
-4. **Go live.** If someone runs late on the day, the time that remains is split again while they are still talking.
+3. **Find the sentences.** With a script, ask for a suggestion that fits your seconds, or tap sentences yourself. One tap
+   brings a sentence back.
+4. **Go live.** If someone runs late on the day, the time that remains is split again while they are still talking, and
+   the people still waiting see which of their own sentences to leave out now.
 
 A phone on the table can follow the script and change speakers by itself, so nobody has to tap.
 
@@ -21,6 +23,19 @@ The rules are plain arithmetic in [`lib/allocate.ts`](lib/allocate.ts) and [`lib
 - Nobody loses more than a set share of their time, 30% unless the team changes it.
 - If the talk still can't fit, the app says by how much instead of hiding it.
 - Live, a speaker's time is settled the moment they start. Only people still waiting are re-split.
+
+## How a script gets shorter
+
+A language model is good at telling which sentence matters and bad at hitting 1:52. So the two jobs are apart:
+
+- **The model judges.** Once per script, Gemini gives every sentence a worth, the sentence it depends on, and a version
+  with words taken out ([`lib/judge.ts`](lib/judge.ts)).
+- **Arithmetic picks.** [`lib/shorten.ts`](lib/shorten.ts) finds the best set of sentences for the time, exactly, and
+  never leaves one behind that depends on a dropped one. When the time changes in the middle of the talk, the same
+  judgements answer again at once, on the phone, without asking the model.
+
+The model can't put words in anyone's mouth. A short version is thrown away unless it is the speaker's own sentence with
+words removed, in the same order, and none of the removed words are ones like "not" or "without".
 
 ## How a phone follows the talk
 
@@ -60,6 +75,10 @@ To use any other Postgres, apply the files in `migrations/`, then:
 ```sh
 DEV_DATABASE_URL=postgres://user@localhost:5432/overrun npm run dev
 ```
+
+Suggestions need a Gemini key: `aws amplifygen3 var set GEMINI_API_KEY --secret` for a deployment, or the same name in
+`.env.local`. Scripts are then sent to Google. Without a key the button is hidden and everything else works. The app asks
+for at most 200 suggestions a day.
 
 ## Test it
 
