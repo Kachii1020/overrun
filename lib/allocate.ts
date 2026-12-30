@@ -8,6 +8,8 @@ export type Section = {
   locked: boolean;
   /** What this person plans to say, in full or as notes. Lets a phone follow along. */
   script?: string;
+  /** Sentences of the script this person has marked to leave out, by position. */
+  struck?: number[];
 };
 
 export type Cut = {

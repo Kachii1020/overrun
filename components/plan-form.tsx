@@ -105,7 +105,7 @@ export function PlanForm({ draft, action, busy, error, onSave, onCancel }: Props
           </li>
         ))}
       </ol>
-      <p>With a script or notes for every part, a phone can listen and switch speakers by itself.</p>
+      <p>With a script, you can see which sentences to drop. With one for every part, a phone can listen and switch speakers by itself.</p>
       <button
         type="button"
         className="link"

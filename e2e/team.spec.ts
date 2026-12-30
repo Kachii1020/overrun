@@ -36,12 +36,23 @@ test("the sample team: result, shared lock, apply, live on three phones", async 
   await mina.getByLabel("Don't cut this part").first().click();
   await expect(tomas.getByRole("heading", { level: 1 })).toHaveText(before!, { timeout: 8000 });
 
+  // Mina picks sentences to leave out; the team sees how far along she is.
+  await expect(mina.getByRole("heading", { name: "Tap sentences to leave out 43 seconds" })).toBeVisible();
+  await mina.getByRole("button", { name: "There was a student with a suitcase and a dead phone." }).click();
+  await expect(mina.getByRole("heading", { name: /\d+ seconds found, \d+ to go/ })).toBeVisible();
+  for (const start of ["In the daytime", "You wait ten", "At night the next", "It is cancelled", "The control room has", "We have seen it", "We all did the same", "We looked down"])
+    await mina.getByRole("button", { name: new RegExp(`^${start}`) }).click();
+  await expect(mina.getByRole("heading", { name: /That's enough/ })).toBeVisible();
+  await expect(tomas.getByText(/Found \d+ seconds to leave out/)).toBeVisible({ timeout: 8000 });
+  await shot(mina, "13-trim");
+
   await lead.getByRole("button", { name: "Use these times" }).click();
   await expect(lead.getByRole("heading", { name: "The plan fits 10:00 exactly" })).toBeVisible();
   await shot(lead, "4-plan");
 
   // Live at 10 times speed. Mina's 1:52 lasts 11 real seconds; she runs past it.
   await lead.getByRole("button", { name: /10 times speed/ }).click();
+  await lead.getByRole("button", { name: "Following a recorded talk. Stop" }).click();
   await expect(tomas.getByRole("heading", { name: "Tomas, you'll have" })).toBeVisible({ timeout: 8000 });
   await expect(tomas.locator(".big")).toHaveText("1:53");
   await shot(tomas, "5-live-waiting");
@@ -159,4 +170,19 @@ test("a listening phone moves the talk on by itself", async ({ browser }) => {
   );
   await expect(page.getByRole("heading", { name: "Ken" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sofia starts" })).toBeVisible();
+});
+
+test("the recorded sample talk runs itself, from the first speaker to the last", async ({ browser }) => {
+  test.setTimeout(100_000);
+  const page = await (await browser.newContext(phone)).newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try it with a sample team" }).click();
+  await page.getByRole("button", { name: "Use these times" }).click();
+  await page.getByRole("button", { name: /10 times speed/ }).click();
+  await expect(page.getByText(/^Heard: /)).toBeVisible({ timeout: 8000 });
+  for (const name of ["Ken", "Sofia", "Tomas"]) {
+    await expect(page.locator(".now h1")).toHaveText(name, { timeout: 25_000 });
+    await shot(page, `14-recorded-${name}`);
+  }
+  await expect(page.getByRole("heading", { name: /^Done in 9:\d\d, inside the limit$/ })).toBeVisible({ timeout: 20_000 });
 });

@@ -46,17 +46,25 @@ type Props = {
   me: string;
   busy: boolean;
   act: (a: Action) => Promise<boolean>;
+  /** The sample team can be heard without a microphone. */
+  playing: boolean;
   children: ReactNode;
 };
 
-export function RunView({ talk, run, readAt, me, busy, act, children }: Props) {
+export function RunView({ talk, run, readAt, me, busy, act, playing, children }: Props) {
   useScreenOn();
   const elapsed = useElapsed(run, readAt);
   const live = run.kind === "live";
   const { sections, marks } = run;
   const state = liveState(sections, marks, elapsed, talk.limitSec, talk.capPct);
   const { current, given } = state;
-  const listener = useListener(talk.sections, current, (agoSec) => act({ do: "next", run: run.id, from: current, agoSec }));
+  const listener = useListener({
+    sections: talk.sections,
+    current,
+    recorded: run.speed > 1 ? { elapsedSec: elapsed, speed: run.speed } : null,
+    startOn: playing && run.speed > 1,
+    onNext: (agoSec) => act({ do: "next", run: run.id, from: current, agoSec }),
+  });
   const speaker = sections[current].speaker;
   const next = sections[current + 1];
   const spoken = elapsed - marks[current];
@@ -152,9 +160,16 @@ export function RunView({ talk, run, readAt, me, busy, act, children }: Props) {
 
       {children}
       {listener.problem && <p className="error" role="alert">{listener.problem}</p>}
-      {listener.ready && next && (
+      {listener.on && listener.heard && <p className="heard">Heard: {listener.heard}</p>}
+      {listener.ready && (next || listener.on) && (
         <button className="listen" onClick={listener.toggle} aria-pressed={listener.on}>
-          {listener.on ? "Listening for the next speaker. Stop" : "Listen and switch speakers for me"}
+          {run.speed > 1
+            ? listener.on
+              ? "Following a recorded talk. Stop"
+              : "Follow a recorded talk"
+            : listener.on
+              ? "Listening for the next speaker. Stop"
+              : "Listen and switch speakers for me"}
         </button>
       )}
       <button

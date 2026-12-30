@@ -36,6 +36,7 @@ export type Action =
   | { do: "next"; run: string; from: number; agoSec?: number }
   | { do: "stop"; run: string }
   | { do: "lock"; run: string; id: string; locked: boolean }
+  | { do: "strike"; id: string; struck: number[] }
   | { do: "cap"; capPct: number }
   | { do: "apply"; run: string }
   | { do: "close"; run: string };

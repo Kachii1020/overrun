@@ -28,6 +28,7 @@ export function TalkRoom({ initial }: { initial: Talk }) {
   const { talk, readAt, busy, error, offline, act, save } = useTalk(initial);
   const [me, setMe] = useState("");
   const [editing, setEditing] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [copied, setCopied] = useState(false);
   const key = `overrun:${talk.code}`;
   useEffect(() => setMe(localStorage.getItem(key) ?? ""), [key]);
@@ -59,7 +60,7 @@ export function TalkRoom({ initial }: { initial: Talk }) {
 
   if (talk.open)
     return (
-      <RunView key={talk.open.id} talk={talk} run={talk.open} readAt={readAt} me={who} busy={busy} act={act}>
+      <RunView key={talk.open.id} talk={talk} run={talk.open} readAt={readAt} me={who} busy={busy} act={act} playing={playing}>
         {notes}
       </RunView>
     );
@@ -125,8 +126,8 @@ export function TalkRoom({ initial }: { initial: Talk }) {
               )}
               <div className="actions">
                 {talk.isSample && (
-                  <button className="button" disabled={busy} onClick={() => start("live", true)}>
-                    Go live at 10 times speed
+                  <button className="button" disabled={busy} onClick={() => (setPlaying(true), start("live", true))}>
+                    Watch them live at 10 times speed
                   </button>
                 )}
                 <button

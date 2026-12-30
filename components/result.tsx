@@ -3,8 +3,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { allocate, type Cut, type Section, spentSeconds } from "@/lib/allocate";
 import { clock, gel, words } from "@/lib/format";
+import { struckSec } from "@/lib/script";
 import type { Action, Run, Talk } from "@/lib/types";
 import { Clock } from "./clock";
+import { Trim } from "./trim";
 
 /** Why this section got the number it got. */
 export function reason(s: Section, c: Cut, over: boolean): string {
@@ -59,31 +61,47 @@ export function Result({ talk, run, me, busy, act, children }: Props) {
         </p>
       )}
       <ol className="list">
-        {run.sections.map((s, i) => (
-          <li key={s.id} className={s.speaker === me ? "mine" : ""}>
-            <i className="dot" style={{ background: gel(run.sections, s.speaker) }} />
-            <div>
-              <strong>{s.speaker}</strong>
-              <p>{s.title}</p>
-              <p>{reason(s, cuts[i], over)}</p>
-              {over && (
-                <label className="lock">
-                  <input
-                    type="checkbox"
-                    checked={s.locked}
-                    disabled={busy}
-                    onChange={(e) => act({ do: "lock", run: run.id, id: s.id, locked: e.target.checked })}
-                  />
-                  Don't cut this part
-                </label>
+        {run.sections.map((s, i) => {
+          const { script = "", struck = [] } = talk.sections.find((t) => t.id === s.id) ?? {};
+          const cutSec = cuts[i].spentSec - cuts[i].targetSec;
+          return (
+            <li key={s.id} className={s.speaker === me ? "mine" : ""}>
+              <i className="dot" style={{ background: gel(run.sections, s.speaker) }} />
+              <div>
+                <strong>{s.speaker}</strong>
+                <p>{s.title}</p>
+                <p>{reason(s, cuts[i], over)}</p>
+                {over && (
+                  <label className="lock">
+                    <input
+                      type="checkbox"
+                      checked={s.locked}
+                      disabled={busy}
+                      onChange={(e) => act({ do: "lock", run: run.id, id: s.id, locked: e.target.checked })}
+                    />
+                    Don't cut this part
+                  </label>
+                )}
+                {s.speaker !== me && struck.length > 0 && cutSec > 0 && (
+                  <p>Found {words(struckSec(script, struck, cuts[i].spentSec))} to leave out.</p>
+                )}
+              </div>
+              <output>
+                {cuts[i].targetSec !== cuts[i].spentSec && <s><Clock sec={cuts[i].spentSec} /></s>}
+                <Clock sec={cuts[i].targetSec} />
+              </output>
+              {s.speaker === me && script && cutSec > 0 && (
+                <Trim
+                  script={script}
+                  struck={struck}
+                  spentSec={cuts[i].spentSec}
+                  cutSec={cutSec}
+                  onChange={(next) => act({ do: "strike", id: s.id, struck: next })}
+                />
               )}
-            </div>
-            <output>
-              {cuts[i].targetSec !== cuts[i].spentSec && <s><Clock sec={cuts[i].spentSec} /></s>}
-              <Clock sec={cuts[i].targetSec} />
-            </output>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ol>
       {over && (
         <label className="cap">

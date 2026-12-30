@@ -2,6 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { allocate, type Section, spentSeconds } from "./allocate";
 import { query } from "./db";
+import { kept } from "./script";
 import { sampleSections, sampleSpent, sampleTitle } from "./sample";
 import type { Action, Draft, Run, Talk } from "./types";
 import { BadRequest } from "./validate";
@@ -39,9 +40,9 @@ const LOCK = (column: string) => `(
   select jsonb_agg(case when s->>'id' = $3 then jsonb_set(s, '{locked}', to_jsonb($4::boolean)) else s end order by n)
   from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
 
-/** SQL for the sections without their scripts, which runs don't need and shouldn't be compared by. */
+/** SQL for the sections without their scripts and marks, which runs don't need and shouldn't be compared by. */
 const BARE = (column: string) => `(
-  select jsonb_agg(s - 'script' order by n) from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
+  select jsonb_agg(s - 'script' - 'struck' order by n) from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
 
 /** Keeps a runaway script from filling the free database. */
 async function checkRoom() {
@@ -171,6 +172,17 @@ export async function act(code: string, a: Action): Promise<void> {
         [code, a.run, a.id, a.locked === true],
       );
       return;
+    case "strike":
+      if (!Array.isArray(a.struck) || a.struck.length > 1000 || !a.struck.every((n) => Number.isInteger(n) && n >= 0))
+        throw new BadRequest("Couldn't read which sentences to leave out.");
+      await query(
+        `update talks set version = version + 1, sections = (
+           select jsonb_agg(case when s->>'id' = $2 then jsonb_set(s, '{struck}', $3::jsonb) else s end order by n)
+           from jsonb_array_elements(sections) with ordinality as e(s, n))
+         where code = $1`,
+        [code, a.id, JSON.stringify(a.struck)],
+      );
+      return;
     case "cap":
       if (!Number.isInteger(a.capPct) || a.capPct < 5 || a.capPct > 60)
         throw new BadRequest("The most anyone can lose must be from 5 to 60 percent.");
@@ -181,11 +193,14 @@ export async function act(code: string, a: Action): Promise<void> {
       const run = talk?.last;
       if (!talk || !run || run.id !== a.run || run.kind !== "rehearsal") return; // a teammate got there first
       const { cuts } = allocate(run.sections, spentSeconds(run), talk.limitSec, talk.capPct);
-      const next = run.sections.map((s, i) => ({
-        ...s,
-        planSec: Math.max(1, cuts[i].targetSec),
-        script: talk.sections.find((t) => t.id === s.id)?.script ?? "",
-      }));
+      const next = run.sections.map((s, i) => {
+        const planned = talk.sections.find((t) => t.id === s.id);
+        return {
+          ...s,
+          planSec: Math.max(1, cuts[i].targetSec),
+          script: kept(planned?.script ?? "", planned?.struck),
+        };
+      });
       await query(
         `with used as (
            update runs set settled = true where id = $2 and not settled returning talk_id
@@ -197,10 +212,17 @@ export async function act(code: string, a: Action): Promise<void> {
       return;
     }
     case "close":
-      await query(`update runs set settled = true where id::text = $2 and total_sec is not null and talk_id = ${byCode}`, [
-        code,
-        a.run,
-      ]);
+      // Marks belong to the cut that was just turned down.
+      await query(
+        `with r as (
+           update runs set settled = true where id::text = $2 and total_sec is not null and talk_id = ${byCode}
+           returning talk_id
+         )
+         update talks set version = version + 1, sections = (
+           select jsonb_agg(s - 'struck' order by n) from jsonb_array_elements(sections) with ordinality as e(s, n))
+         from r where talks.id = r.talk_id`,
+        [code, a.run],
+      );
       return;
     default:
       throw new BadRequest("Unknown action.");
