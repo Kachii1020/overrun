@@ -6,7 +6,8 @@ import type { Judgement } from "./shorten";
 import { BadRequest } from "./validate";
 
 const BASE = process.env.AI_BASE_URL ?? "https://generativelanguage.googleapis.com";
-const MODEL = process.env.AI_MODEL_ID ?? "gemini-3.8-flash";
+/** Asked in turn: when one is too busy or too slow, the next one gets the script. */
+const MODELS = (process.env.AI_MODEL_ID ?? "gemini-3.5-flash-lite,gemini-3.8-flash").split(",");
 const CALLS_A_DAY = 200;
 
 export const canJudge = () => Boolean(process.env.GEMINI_API_KEY);
@@ -73,15 +74,8 @@ export function readAnswer(sentences: string[], answer: unknown): Judgement[] {
   });
 }
 
-export async function judge(script: string): Promise<Judgement[]> {
-  const sentences = sentencesOf(script);
-  const [{ calls }] = await query<{ calls: number }>(
-    `insert into ai_calls (day, calls) values (current_date, 1)
-     on conflict (day) do update set calls = ai_calls.calls + 1 returning calls`,
-  );
-  if (calls > CALLS_A_DAY)
-    throw new BadRequest("Suggestions have run out for today. Tap the sentences you'll leave out instead.");
-  const response = await fetch(`${BASE}/v1beta/models/${MODEL}:generateContent`, {
+async function ask(model: string, sentences: string[]): Promise<unknown> {
+  const response = await fetch(`${BASE}/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
     body: JSON.stringify({
@@ -92,9 +86,29 @@ export async function judge(script: string): Promise<Judgement[]> {
         responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: SCHEMA } },
       },
     }),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`The model answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
   const parts = (await response.json())?.candidates?.[0]?.content?.parts as { text?: string }[] | undefined;
-  return readAnswer(sentences, JSON.parse(parts?.map((p) => p.text ?? "").join("") ?? ""));
+  return JSON.parse(parts?.map((p) => p.text ?? "").join("") ?? "");
+}
+
+export async function judge(script: string): Promise<Judgement[]> {
+  const sentences = sentencesOf(script);
+  const [{ calls }] = await query<{ calls: number }>(
+    `insert into ai_calls (day, calls) values (current_date, 1)
+     on conflict (day) do update set calls = ai_calls.calls + 1 returning calls`,
+  );
+  if (calls > CALLS_A_DAY)
+    throw new BadRequest("Suggestions have run out for today. Tap the sentences you'll leave out instead.");
+  let problem: unknown;
+  for (const model of MODELS) {
+    try {
+      return readAnswer(sentences, await ask(model, sentences));
+    } catch (error) {
+      console.error(`${model} gave no judgement.`, error);
+      problem = error;
+    }
+  }
+  throw problem;
 }

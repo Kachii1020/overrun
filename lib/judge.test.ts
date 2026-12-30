@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./db", () => ({ query: async () => [{ calls: 1 }] }));
-const { readAnswer, safeShort } = await import("./judge");
+const { judge, readAnswer, safeShort } = await import("./judge");
 
 it("turns down short versions that say something new", () => {
   const original = "We talked to sixty two riders, and we bought a lot of terrible coffee.";
@@ -19,4 +19,18 @@ it("reads an answer into one judgement per sentence", () => {
   ]);
   expect(() => readAnswer(["A b.", "C d."], { sentences: [row(1, 0)] })).toThrow("skipped sentence 2");
   expect(() => readAnswer(["A b."], "nonsense")).toThrow();
+});
+
+it("asks the next model when the first is too busy", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const text = JSON.stringify({ sentences: [{ n: 1, worth: 4, short: "", leans_on: 0 }] });
+  const fetching = vi
+    .fn()
+    .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ candidates: [{ content: { parts: [{ text }] } }] }));
+  vi.stubGlobal("fetch", fetching);
+  expect(await judge("A b.")).toEqual([{ worth: 4, short: "", leansOn: -1 }]);
+  expect(fetching.mock.calls[0][0]).not.toBe(fetching.mock.calls[1][0]);
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("busy", { status: 503 })));
+  await expect(judge("A b.")).rejects.toThrow("503");
 });
