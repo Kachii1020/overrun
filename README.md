@@ -5,7 +5,7 @@ Your team's ten-minute talk took 11:24. Overrun works out who cuts what, so nobo
 1. **Rehearse.** One person taps when the speaker changes.
 2. **Split the cut.** Everyone opens the same link and sees how many seconds to cut, and why.
 3. **Find the sentences.** With a script, ask for a suggestion that fits your seconds, or tap sentences yourself. One tap
-   brings a sentence back.
+   brings a sentence back. Asking again keeps what you crossed out or brought back and works around it.
 4. **Go live.** If someone runs late on the day, the time that remains is split again while they are still talking, and
    the people still waiting see which of their own sentences to leave out now.
 

@@ -34,13 +34,26 @@ export function savedSec(lines: Line[], spentSec: number): number {
   return all ? Math.round((spentSec * cut) / all) : 0;
 }
 
-/** What to keep, shorten and drop so that a part that took `spentSec` takes `targetSec`. */
+/**
+ * What to keep, shorten and drop so that a part that took `spentSec` takes `targetSec`. What is crossed out stays
+ * crossed out and what was brought back stays in; the rest is chosen around that.
+ */
 export function suggest(s: Section, spentSec: number, targetSec: number): Choice[] | null {
   const judged = judgedOf(s);
   if (!judged || spentSec <= 0) return null;
   const sentences = sentencesOf(s.script ?? "");
   const all = sentences.reduce((sum, x) => sum + count(x), 0);
-  return shorten(sentences, judged, (all * targetSec) / spentSec);
+  const kept = new Set(s.kept);
+  const out = new Set(s.struck);
+  // Without the sentence it leans on, one that nobody asked to keep makes no sense.
+  judged.forEach((j, i) => j.leansOn < i && out.has(j.leansOn) && !kept.has(i) && out.add(i));
+  const open = [...sentences.keys()].filter((i) => !kept.has(i) && !out.has(i));
+  const chosen = shorten(
+    open.map((i) => sentences[i]),
+    open.map((i) => ({ ...judged[i], leansOn: open.indexOf(judged[i].leansOn) })),
+    (all * targetSec) / spentSec - [...kept].reduce((sum, i) => sum + count(sentences[i] ?? ""), 0),
+  );
+  return sentences.map((_, i) => (out.has(i) ? "drop" : (chosen[open.indexOf(i)] ?? "keep")));
 }
 
 /** Whole sentences to leave out, for someone already on stage or about to be: no new wording to learn. */

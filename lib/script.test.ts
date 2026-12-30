@@ -48,3 +48,17 @@ it("settles cuts into a new script, and keeps the judgements in step", () => {
 it("ignores judgements of another version of the script", () => {
   expect(suggest(part("One. Two.", { judged: [{ worth: 1, short: "", leansOn: -1 }] }), 10, 5)).toBeNull();
 });
+
+it("suggests around what the speaker crossed out or brought back", () => {
+  const judged = [5, 9, 1, 3].map((worth) => ({ worth, short: "", leansOn: -1 }));
+  const s = (more: Partial<Section>) => part("One two. Three four. Five six. Seven eight.", { judged, ...more });
+  expect(suggest(s({}), 60, 30)).toEqual(["keep", "keep", "drop", "drop"]);
+  expect(suggest(s({ struck: [1] }), 60, 30)).toEqual(["keep", "drop", "drop", "keep"]);
+  expect(suggest(s({ kept: [2] }), 60, 30)).toEqual(["drop", "keep", "keep", "drop"]);
+  // Already enough: nothing more goes.
+  expect(suggest(s({ struck: [0, 1] }), 60, 30)).toEqual(["drop", "drop", "keep", "keep"]);
+  // One that leans on a crossed-out sentence goes with it, unless the speaker wants it.
+  const leaning = judged.map((j, i) => ({ ...j, leansOn: i === 2 ? 1 : -1 }));
+  expect(suggest(s({ judged: leaning, struck: [1] }), 60, 45)).toEqual(["keep", "drop", "drop", "keep"]);
+  expect(suggest(s({ judged: leaning, struck: [1], kept: [2] }), 60, 45)).toEqual(["keep", "drop", "keep", "keep"]);
+});

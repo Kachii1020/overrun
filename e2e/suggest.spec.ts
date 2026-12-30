@@ -15,11 +15,16 @@ test("a suggested script: ask, undo one line, use it, then lose time on the day"
     await page.getByText(name, { exact: true }).and(page.locator(".who label")).click();
     const ask = page.getByRole("button", { name: "Suggest what to cut" });
     test.skip(!(await ask.isVisible()), "this server has no model");
+    // A sentence crossed out by hand stays crossed out.
+    const mine = page.locator(".line").first();
+    await mine.click();
+    await expect(mine).toHaveAttribute("aria-pressed", "true");
     await ask.click();
     await expect(page.getByRole("heading", { name: /That's enough/ })).toBeVisible({ timeout: 40_000 });
     await page.screenshot({ path: `shots/15-suggest-${name}.png`, fullPage: true });
+    await expect(mine).toHaveAttribute("aria-pressed", "true");
   }
-  // One tap brings a sentence back, and it stays back after a reload.
+  // One tap brings a sentence back, and it stays back after a reload and a new suggestion.
   const cuts = mina.locator('.line[aria-pressed="true"]');
   const count = await cuts.count();
   expect(count).toBeGreaterThan(0);
@@ -29,7 +34,8 @@ test("a suggested script: ask, undo one line, use it, then lose time on the day"
   await mina.reload();
   await expect(cuts).toHaveCount(count - 1);
   await mina.getByRole("button", { name: "Suggest what to cut" }).click();
-  await expect(cuts).toHaveCount(count);
+  await expect(mina.getByRole("heading", { name: /That's enough/ })).toBeVisible();
+  await expect(mina.locator(".line").first()).toHaveAttribute("aria-pressed", "false");
   await expect(mina.getByRole("button", { name: "Use these times" })).toBeEnabled();
 
   await mina.getByRole("button", { name: "Use these times" }).click();

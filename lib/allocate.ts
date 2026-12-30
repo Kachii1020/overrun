@@ -14,6 +14,8 @@ export type Section = {
   struck?: number[];
   /** Sentences they will say in the shorter version. */
   shortened?: number[];
+  /** Sentences the speaker brought back: a new suggestion leaves them in. */
+  kept?: number[];
   /** What the model made of each sentence. */
   judged?: Judgement[];
 };

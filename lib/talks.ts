@@ -44,7 +44,7 @@ const LOCK = (column: string) => `(
 
 /** SQL for the sections without their scripts and all that hangs on them, which runs don't need and shouldn't be compared by. */
 const BARE = (column: string) => `(
-  select jsonb_agg(s - '{script,struck,shortened,judged}'::text[] order by n) from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
+  select jsonb_agg(s - '{script,struck,shortened,kept,judged}'::text[] order by n) from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
 
 /** Keeps a runaway script from filling the free database. */
 async function checkRoom() {
@@ -191,13 +191,13 @@ export async function act(code: string, a: Action): Promise<void> {
       );
       return;
     case "strike":
-      if (![a.struck, a.shortened].every(isPositions)) throw new BadRequest("Couldn't read which sentences to cut.");
+      if (![a.struck, a.shortened, a.kept].every(isPositions)) throw new BadRequest("Couldn't read which sentences to cut.");
       await query(
         `update talks set version = version + 1, sections = (
            select jsonb_agg(case when s->>'id' = $2 then s || $3::jsonb else s end order by n)
            from jsonb_array_elements(sections) with ordinality as e(s, n))
          where code = $1`,
-        [code, a.id, JSON.stringify({ struck: a.struck, shortened: a.shortened })],
+        [code, a.id, JSON.stringify({ struck: a.struck, shortened: a.shortened, kept: a.kept })],
       );
       return;
     case "cap":
@@ -232,7 +232,7 @@ export async function act(code: string, a: Action): Promise<void> {
            returning talk_id
          )
          update talks set version = version + 1, sections = (
-           select jsonb_agg(s - '{struck,shortened}'::text[] order by n) from jsonb_array_elements(sections) with ordinality as e(s, n))
+           select jsonb_agg(s - '{struck,shortened,kept}'::text[] order by n) from jsonb_array_elements(sections) with ordinality as e(s, n))
          from r where talks.id = r.talk_id`,
         [code, a.run],
       );

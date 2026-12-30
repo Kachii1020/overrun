@@ -97,7 +97,7 @@ export function Result({ talk, run, me, busy, act, judge, children }: Props) {
                   section={planned}
                   spentSec={cuts[i].spentSec}
                   targetSec={cuts[i].targetSec}
-                  onChange={(struck, shortened) => act({ do: "strike", id: s.id, struck, shortened })}
+                  onChange={(cuts) => act({ do: "strike", id: s.id, ...cuts })}
                   judge={talk.canJudge ? () => judge(s.id) : null}
                 />
               )}
