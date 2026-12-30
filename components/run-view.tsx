@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { clock, gel, words } from "@/lib/format";
 import { liveState } from "@/lib/live";
-import { linesOf, suggest } from "@/lib/script";
+import { skipNow } from "@/lib/script";
 import { useListener } from "@/lib/use-listener";
 import type { Action, Run, Talk } from "@/lib/types";
 import { Clock } from "./clock";
@@ -80,9 +80,7 @@ export function RunView({ talk, run, readAt, me, busy, act, playing, children }:
 
   // The part this phone's owner is giving or will give next, fitted to the time that is left for it.
   const mine = live && me !== "" ? (speaker === me ? current : myNext) : -1;
-  const lostSec = mine >= 0 ? sections[mine].planSec - given[mine] : 0;
-  const choices = lostSec > 0 ? suggest(talk.sections[mine], sections[mine].planSec, given[mine]) : null;
-  const skip = choices ? linesOf(talk.sections[mine]).flatMap((l, i) => (choices[i] === "keep" ? [] : [{ ...l, choice: choices[i] }])) : [];
+  const skip = mine >= 0 ? skipNow(talk.sections[mine], sections[mine].planSec, given[mine]) : [];
 
   const parts = sections.map((s, i) => ({
     id: s.id,
@@ -153,11 +151,7 @@ export function RunView({ talk, run, readAt, me, busy, act, playing, children }:
         <section className="skip">
           <h2>Leave out to fit {clock(given[mine])}</h2>
           <ul>
-            {skip.map((l) => (
-              <li key={l.text}>
-                <s>{l.text.trim()}</s> {l.choice === "short" && l.short}
-              </li>
-            ))}
+            {skip.map((s) => <li key={s}><s>{s}</s></li>)}
           </ul>
         </section>
       )}

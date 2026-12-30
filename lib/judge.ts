@@ -1,13 +1,16 @@
 import "server-only";
 import { wordsOf } from "./follow";
 import { query } from "./db";
+import { sampleSections } from "./sample";
+import { sampleJudged } from "./sample-judged";
 import { sentencesOf } from "./script";
 import type { Judgement } from "./shorten";
 import { BadRequest } from "./validate";
 
 const BASE = process.env.AI_BASE_URL ?? "https://generativelanguage.googleapis.com";
-/** Asked in turn: when one is too busy or too slow, the next one gets the script. */
-const MODELS = (process.env.AI_MODEL_ID ?? "gemini-3.5-flash-lite,gemini-3.8-flash").split(",");
+/** Asked in turn: when one is too busy or too slow, the next one gets the script as well. */
+const MODELS = (process.env.AI_MODEL_ID ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash").split(",");
+const PATIENCE_MS = 6_000;
 const CALLS_A_DAY = 200;
 
 export const canJudge = () => Boolean(process.env.GEMINI_API_KEY);
@@ -109,14 +112,24 @@ export async function judge(script: string): Promise<Judgement[]> {
   );
   if (calls > CALLS_A_DAY)
     throw new BadRequest("Suggestions have run out for today. Tap the sentences you'll leave out instead.");
-  let problem: unknown;
+  const running: Promise<Judgement[]>[] = [];
   for (const model of MODELS) {
-    try {
-      return readAnswer(sentences, await ask(model, sentences));
-    } catch (error) {
-      console.error(`${model} gave no judgement.`, error);
-      problem = error;
-    }
+    running.push(
+      ask(model, sentences).then((answer) => readAnswer(sentences, answer)).catch((error) => {
+        console.error(`${model} gave no judgement.`, error);
+        throw error;
+      }),
+    );
+    const judged = await Promise.race([
+      Promise.any(running).catch(() => null),
+      new Promise<null>((resolve) => setTimeout(resolve, PATIENCE_MS, null)),
+    ]);
+    if (judged) return judged;
   }
-  throw problem;
+  return Promise.any(running).catch((error) => {
+    // The sample team's own words have been judged before, and that answer still holds.
+    const sample = sampleSections.findIndex((s) => s.script === script);
+    if (sample < 0) throw error;
+    return sampleJudged[sample];
+  });
 }

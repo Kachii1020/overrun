@@ -73,3 +73,21 @@ export function shorten(sentences: string[], judged: Judgement[], room: number):
   }
   return out;
 }
+
+/**
+ * What to leave out on stage to save this many words. Going from the least worth up, each sentence has one fixed
+ * place in the order, so as time runs out the list only grows and nothing on it comes back.
+ */
+export function leaveOut(sentences: string[], judged: Judgement[], save: number): number[] {
+  const left = new Set(sentences.keys());
+  const out: number[] = [];
+  for (let saved = 0; saved < save && left.size > 0; ) {
+    const needed = new Set([...left].map((i) => judged[i].leansOn));
+    const free = [...left].filter((i) => !needed.has(i));
+    const next = free.reduce((a, b) => (judged[b].worth < judged[a].worth ? b : a));
+    left.delete(next);
+    out.push(next);
+    saved += count(sentences[next]);
+  }
+  return out.sort((a, b) => a - b);
+}

@@ -1,6 +1,6 @@
 import type { Section } from "./allocate";
 import { wordsOf } from "./follow";
-import { type Choice, shorten } from "./shorten";
+import { type Choice, leaveOut, shorten } from "./shorten";
 
 /** The sentences of a script. Joined, they give back the script unchanged. */
 export const sentencesOf = (script: string): string[] => script.match(/[^.!?\n]*(?:[.!?]+["”’)]*\s*|\n+|$)/g)?.filter(Boolean) ?? [];
@@ -41,6 +41,15 @@ export function suggest(s: Section, spentSec: number, targetSec: number): Choice
   const sentences = sentencesOf(s.script ?? "");
   const all = sentences.reduce((sum, x) => sum + count(x), 0);
   return shorten(sentences, judged, (all * targetSec) / spentSec);
+}
+
+/** Whole sentences to leave out, for someone already on stage or about to be: no new wording to learn. */
+export function skipNow(s: Section, planSec: number, givenSec: number): string[] {
+  const judged = judgedOf(s);
+  if (!judged || givenSec >= planSec) return [];
+  const sentences = sentencesOf(s.script ?? "");
+  const all = sentences.reduce((sum, x) => sum + count(x), 0);
+  return leaveOut(sentences, judged, (all * (planSec - givenSec)) / planSec).map((i) => sentences[i].trim());
 }
 
 /** The part once its cuts are made: a shorter script, and the judgements of what is left. */

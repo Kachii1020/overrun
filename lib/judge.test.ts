@@ -1,4 +1,7 @@
 import { expect, it, vi } from "vitest";
+import { sampleSections } from "./sample";
+import { sampleJudged } from "./sample-judged";
+import { sentencesOf } from "./script";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./db", () => ({ query: async () => [{ calls: 1 }] }));
@@ -40,5 +43,19 @@ it("asks the next model when the first is too busy", async () => {
   expect(await judge("A b.")).toEqual([{ worth: 4, short: "", leansOn: -1 }]);
   expect(fetching.mock.calls[0][0]).not.toBe(fetching.mock.calls[1][0]);
   vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("busy", { status: 503 })));
-  await expect(judge("A b.")).rejects.toThrow("503");
+  await expect(judge("A b.")).rejects.toThrow();
+});
+
+it("has a true earlier answer for the sample team when every model is busy", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("busy", { status: 503 })));
+  for (const [i, s] of sampleSections.entries()) {
+    const judged = await judge(s.script ?? "");
+    expect(judged).toBe(sampleJudged[i]);
+    const sentences = sentencesOf(s.script ?? "");
+    expect(judged).toHaveLength(sentences.length);
+    judged.forEach((j, k) => {
+      expect(Number.isFinite(j.worth) && j.leansOn < k).toBe(true);
+      if (j.short) expect(safeShort(sentences[k], j.short)).toBe(j.short);
+    });
+  }
 });

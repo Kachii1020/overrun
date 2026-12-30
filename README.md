@@ -32,7 +32,8 @@ A language model is good at telling which sentence matters and bad at hitting 1:
   with words taken out ([`lib/judge.ts`](lib/judge.ts)).
 - **Arithmetic picks.** [`lib/shorten.ts`](lib/shorten.ts) finds the best set of sentences for the time, exactly, and
   never leaves one behind that depends on a dropped one. When the time changes in the middle of the talk, the same
-  judgements answer again at once, on the phone, without asking the model.
+  judgements answer again at once, on the phone, without asking the model. That list only names whole sentences, and
+  it only grows: nobody has to learn a new wording on stage, or finds a crossed-out sentence back in.
 
 The model can't put words in anyone's mouth. A short version is thrown away unless it is the speaker's own sentence with
 words removed, in the same order, and none of the removed words are ones like "not" or "without".
@@ -78,7 +79,8 @@ DEV_DATABASE_URL=postgres://user@localhost:5432/overrun npm run dev
 
 Suggestions need a Gemini key: `aws amplifygen3 var set GEMINI_API_KEY --secret` for a deployment, or the same name in
 `.env.local`. Scripts are then sent to Google. Without a key the button is hidden and everything else works. The app asks
-for at most 200 suggestions a day.
+for at most 200 suggestions a day. If three Gemini models are all too busy, the sample team, and only the sample team,
+gets the answer Gemini gave to the same scripts on 30 December 2026.
 
 ## Test it
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { wordsOf } from "./follow";
-import { type Choice, type Judgement, shorten } from "./shorten";
+import { type Choice, type Judgement, leaveOut, shorten } from "./shorten";
 
 let seed = 11;
 const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
@@ -48,4 +48,21 @@ it("leaves a script alone when it already fits", () => {
   const sentences = [say(5), say(5)];
   const judged = sentences.map(() => ({ worth: 0, short: say(2), leansOn: -1 }));
   expect(shorten(sentences, judged, 10)).toEqual(["keep", "keep"]);
+});
+
+it("on stage, only adds to what is left out as time runs out", () => {
+  for (let round = 0; round < 100; round++) {
+    const n = 1 + random(20);
+    const sentences = Array.from({ length: n }, () => say(2 + random(15)));
+    const judged = sentences.map((_, i) => ({ worth: random(11), short: "", leansOn: i && random(2) ? random(i) : -1 }));
+    const total = sentences.reduce((sum, s) => sum + wordsOf(s).length, 0);
+    let before: number[] = [];
+    for (let save = 0; save <= total; save++) {
+      const out = leaveOut(sentences, judged, save);
+      expect(before.every((i) => out.includes(i))).toBe(true);
+      expect(out.reduce((sum, i) => sum + wordsOf(sentences[i]).length, 0)).toBeGreaterThanOrEqual(save);
+      for (const [i, j] of judged.entries()) if (out.includes(j.leansOn)) expect(out).toContain(i);
+      before = out;
+    }
+  }
 });
