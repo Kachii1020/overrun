@@ -25,7 +25,7 @@ function stripParts(talk: Talk): Part[] {
 }
 
 export function TalkRoom({ initial }: { initial: Talk }) {
-  const { talk, readAt, busy, error, offline, act, save } = useTalk(initial);
+  const { talk, readAt, busy, error, offline, act, judge, save } = useTalk(initial);
   const [me, setMe] = useState("");
   const [editing, setEditing] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -92,7 +92,7 @@ export function TalkRoom({ initial }: { initial: Talk }) {
       ) : (
         <>
           {talk.last?.kind === "rehearsal" ? (
-            <Result talk={talk} run={talk.last} me={who} busy={busy} act={act}>
+            <Result talk={talk} run={talk.last} me={who} busy={busy} act={act} judge={judge}>
               <Strip parts={stripParts(talk)} limitSec={talk.limitSec} />
               <Who speakers={speakers} me={who} sections={talk.sections} pick={pick} />
             </Result>

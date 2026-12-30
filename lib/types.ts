@@ -19,6 +19,8 @@ export type Talk = {
   capPct: number;
   sections: Section[];
   isSample: boolean;
+  /** Whether the app can ask a model what to cut. */
+  canJudge: boolean;
   version: number;
   /** The run in progress, if any. */
   open: Run | null;
@@ -36,7 +38,7 @@ export type Action =
   | { do: "next"; run: string; from: number; agoSec?: number }
   | { do: "stop"; run: string }
   | { do: "lock"; run: string; id: string; locked: boolean }
-  | { do: "strike"; id: string; struck: number[] }
+  | { do: "strike"; id: string; struck: number[]; shortened: number[] }
   | { do: "cap"; capPct: number }
   | { do: "apply"; run: string }
   | { do: "close"; run: string };

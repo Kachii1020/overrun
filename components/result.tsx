@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { allocate, type Cut, type Section, spentSeconds } from "@/lib/allocate";
 import { clock, gel, words } from "@/lib/format";
-import { struckSec } from "@/lib/script";
+import { linesOf, savedSec } from "@/lib/script";
 import type { Action, Run, Talk } from "@/lib/types";
 import { Clock } from "./clock";
 import { Trim } from "./trim";
@@ -28,10 +28,11 @@ type Props = {
   me: string;
   busy: boolean;
   act: (a: Action) => Promise<boolean>;
+  judge: (id: string) => Promise<boolean>;
   children: ReactNode;
 };
 
-export function Result({ talk, run, me, busy, act, children }: Props) {
+export function Result({ talk, run, me, busy, act, judge, children }: Props) {
   const [cap, setCap] = useState(talk.capPct);
   useEffect(() => setCap(talk.capPct), [talk.capPct]);
   const { overSec, cuts, shortSec } = allocate(run.sections, spentSeconds(run), talk.limitSec, talk.capPct);
@@ -62,7 +63,8 @@ export function Result({ talk, run, me, busy, act, children }: Props) {
       )}
       <ol className="list">
         {run.sections.map((s, i) => {
-          const { script = "", struck = [] } = talk.sections.find((t) => t.id === s.id) ?? {};
+          const planned = talk.sections.find((t) => t.id === s.id) ?? s;
+          const found = savedSec(linesOf(planned), cuts[i].spentSec);
           const cutSec = cuts[i].spentSec - cuts[i].targetSec;
           return (
             <li key={s.id} className={s.speaker === me ? "mine" : ""}>
@@ -82,21 +84,21 @@ export function Result({ talk, run, me, busy, act, children }: Props) {
                     Don't cut this part
                   </label>
                 )}
-                {s.speaker !== me && struck.length > 0 && cutSec > 0 && (
-                  <p>Found {words(struckSec(script, struck, cuts[i].spentSec))} to leave out.</p>
+                {s.speaker !== me && found > 0 && cutSec > 0 && (
+                  <p>Found {words(found)} to leave out.</p>
                 )}
               </div>
               <output>
                 {cuts[i].targetSec !== cuts[i].spentSec && <s><Clock sec={cuts[i].spentSec} /></s>}
                 <Clock sec={cuts[i].targetSec} />
               </output>
-              {s.speaker === me && script && cutSec > 0 && (
+              {s.speaker === me && planned.script && cutSec > 0 && (
                 <Trim
-                  script={script}
-                  struck={struck}
+                  section={planned}
                   spentSec={cuts[i].spentSec}
-                  cutSec={cutSec}
-                  onChange={(next) => act({ do: "strike", id: s.id, struck: next })}
+                  targetSec={cuts[i].targetSec}
+                  onChange={(struck, shortened) => act({ do: "strike", id: s.id, struck, shortened })}
+                  judge={talk.canJudge ? () => judge(s.id) : null}
                 />
               )}
             </li>

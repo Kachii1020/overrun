@@ -1,16 +1,64 @@
+import type { Section } from "./allocate";
 import { wordsOf } from "./follow";
+import { type Choice, shorten } from "./shorten";
 
 /** The sentences of a script. Joined, they give back the script unchanged. */
 export const sentencesOf = (script: string): string[] => script.match(/[^.!?\n]*(?:[.!?]+["”’)]*\s*|\n+|$)/g)?.filter(Boolean) ?? [];
 
-/** How long the marked sentences took, going by this person's own pace in the rehearsal. */
-export function struckSec(script: string, struck: number[], spentSec: number): number {
-  const lengths = sentencesOf(script).map((s) => wordsOf(s).length);
-  const all = lengths.reduce((a, b) => a + b, 0);
-  const cut = lengths.reduce((sum, n, i) => (struck.includes(i) ? sum + n : sum), 0);
+const count = (text: string) => wordsOf(text).length;
+
+/** The model's judgements, if they belong to this script. */
+const judgedOf = (s: Section) => {
+  const n = sentencesOf(s.script ?? "").length;
+  return n > 0 && s.judged?.length === n ? s.judged : null;
+};
+
+export type Line = { text: string; choice: Choice; short: string };
+
+/** Every sentence of a part, with what its speaker has decided about it. */
+export function linesOf(s: Section): Line[] {
+  const judged = judgedOf(s);
+  return sentencesOf(s.script ?? "").map((text, i) => {
+    const short = judged?.[i].short ?? "";
+    return { text, short, choice: s.struck?.includes(i) ? "drop" : short && s.shortened?.includes(i) ? "short" : "keep" };
+  });
+}
+
+/** How long the cuts save, going by this person's own pace in the rehearsal. */
+export function savedSec(lines: Line[], spentSec: number): number {
+  const all = lines.reduce((sum, l) => sum + count(l.text), 0);
+  const cut = lines.reduce(
+    (sum, l) => sum + (l.choice === "keep" ? 0 : count(l.text) - (l.choice === "short" ? count(l.short) : 0)),
+    0,
+  );
   return all ? Math.round((spentSec * cut) / all) : 0;
 }
 
-/** The script without the marked sentences. */
-export const kept = (script: string, struck: number[] = []): string =>
-  sentencesOf(script).filter((_, i) => !struck.includes(i)).join("").trim();
+/** What to keep, shorten and drop so that a part that took `spentSec` takes `targetSec`. */
+export function suggest(s: Section, spentSec: number, targetSec: number): Choice[] | null {
+  const judged = judgedOf(s);
+  if (!judged || spentSec <= 0) return null;
+  const sentences = sentencesOf(s.script ?? "");
+  const all = sentences.reduce((sum, x) => sum + count(x), 0);
+  return shorten(sentences, judged, (all * targetSec) / spentSec);
+}
+
+/** The part once its cuts are made: a shorter script, and the judgements of what is left. */
+export function settle(s: Section): Pick<Section, "script" | "judged"> {
+  const judged = judgedOf(s);
+  const left = linesOf(s).flatMap((l, i) => (l.choice === "drop" ? [] : [{ ...l, i }]));
+  const script = left
+    .map((l) => (l.choice === "short" ? l.short + (/\s+$/.exec(l.text)?.[0] ?? "") : l.text))
+    .join("")
+    .trim();
+  if (!judged) return { script };
+  const now = new Map(left.map((l, at) => [l.i, at]));
+  return {
+    script,
+    judged: left.map((l) => ({
+      worth: judged[l.i].worth,
+      short: l.choice === "short" ? "" : l.short,
+      leansOn: now.get(judged[l.i].leansOn) ?? -1,
+    })),
+  };
+}

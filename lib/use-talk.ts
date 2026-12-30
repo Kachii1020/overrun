@@ -21,13 +21,13 @@ export function useTalk(initial: Talk) {
   }, []);
 
   const change = useCallback(
-    async (url: string, method: string, body: unknown) => {
+    async (url: string, method: string, body: unknown, patienceMs?: number) => {
       sends.current += 1;
       setBusy(true);
       setError("");
       const sentAt = performance.now();
       try {
-        take(await api<Talk>(url, method, body), sentAt);
+        take(await api<Talk>(url, method, body, patienceMs), sentAt);
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.talk) take(e.talk, sentAt);
@@ -83,6 +83,7 @@ export function useTalk(initial: Talk) {
     error,
     offline,
     act: (action: Action) => change(`${path}/run`, "POST", action),
+    judge: (id: string) => change(`${path}/judge`, "POST", { id }, 30_000),
     save: (draft: Draft) => change(path, "PUT", { ...draft, version: talk.version }),
   };
 }

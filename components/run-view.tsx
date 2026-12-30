@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { clock, gel, words } from "@/lib/format";
 import { liveState } from "@/lib/live";
+import { linesOf, suggest } from "@/lib/script";
 import { useListener } from "@/lib/use-listener";
 import type { Action, Run, Talk } from "@/lib/types";
 import { Clock } from "./clock";
@@ -77,6 +78,12 @@ export function RunView({ talk, run, readAt, me, busy, act, playing, children }:
   const lost = waiting ? sections[myNext].planSec - given[myNext] : 0;
   const late = live && state.currentLeftSec < 0;
 
+  // The part this phone's owner is giving or will give next, fitted to the time that is left for it.
+  const mine = live && me !== "" ? (speaker === me ? current : myNext) : -1;
+  const lostSec = mine >= 0 ? sections[mine].planSec - given[mine] : 0;
+  const choices = lostSec > 0 ? suggest(talk.sections[mine], sections[mine].planSec, given[mine]) : null;
+  const skip = choices ? linesOf(talk.sections[mine]).flatMap((l, i) => (choices[i] === "keep" ? [] : [{ ...l, choice: choices[i] }])) : [];
+
   const parts = sections.map((s, i) => ({
     id: s.id,
     speaker: s.speaker,
@@ -140,6 +147,19 @@ export function RunView({ talk, run, readAt, me, busy, act, playing, children }:
         <p className="warn" role="status">
           Even after every cut this ends {words(state.shortSec)} late.
         </p>
+      )}
+
+      {skip.length > 0 && (
+        <section className="skip">
+          <h2>Leave out to fit {clock(given[mine])}</h2>
+          <ul>
+            {skip.map((l) => (
+              <li key={l.text}>
+                <s>{l.text.trim()}</s> {l.choice === "short" && l.short}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {live && next && (

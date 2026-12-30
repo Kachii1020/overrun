@@ -1,5 +1,7 @@
 /** Everything here is pure arithmetic in whole seconds. No clock, no network, no model. */
 
+import type { Judgement } from "./shorten";
+
 export type Section = {
   id: string;
   speaker: string;
@@ -10,6 +12,10 @@ export type Section = {
   script?: string;
   /** Sentences of the script this person has marked to leave out, by position. */
   struck?: number[];
+  /** Sentences they will say in the shorter version. */
+  shortened?: number[];
+  /** What the model made of each sentence. */
+  judged?: Judgement[];
 };
 
 export type Cut = {

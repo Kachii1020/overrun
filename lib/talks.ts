@@ -2,8 +2,10 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { allocate, type Section, spentSeconds } from "./allocate";
 import { query } from "./db";
-import { kept } from "./script";
+import { canJudge } from "./judge";
+import { settle } from "./script";
 import { sampleSections, sampleSpent, sampleTitle } from "./sample";
+import type { Judgement } from "./shorten";
 import type { Action, Draft, Run, Talk } from "./types";
 import { BadRequest } from "./validate";
 
@@ -40,9 +42,9 @@ const LOCK = (column: string) => `(
   select jsonb_agg(case when s->>'id' = $3 then jsonb_set(s, '{locked}', to_jsonb($4::boolean)) else s end order by n)
   from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
 
-/** SQL for the sections without their scripts and marks, which runs don't need and shouldn't be compared by. */
+/** SQL for the sections without their scripts and all that hangs on them, which runs don't need and shouldn't be compared by. */
 const BARE = (column: string) => `(
-  select jsonb_agg(s - 'script' - 'struck' order by n) from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
+  select jsonb_agg(s - '{script,struck,shortened,judged}'::text[] order by n) from jsonb_array_elements(${column}) with ordinality as e(s, n))`;
 
 /** Keeps a runaway script from filling the free database. */
 async function checkRoom() {
@@ -103,6 +105,7 @@ export async function getTalk(code: string): Promise<Talk | null> {
     capPct: t.cap_pct,
     sections: t.sections,
     isSample: t.is_sample,
+    canJudge: canJudge(),
     version: t.version,
     open: runs.find((r) => r.totalSec === null) ?? null,
     last: finished[0] && !finished[0].settled ? finished[0] : null,
@@ -125,6 +128,21 @@ export async function saveTalk(code: string, version: number, d: Draft): Promise
   );
   return rows.length ? "saved" : "stale";
 }
+
+/** Keep the model's judgements, unless the script changed while it was reading. */
+export async function saveJudgement(code: string, id: string, script: string, judged: Judgement[]): Promise<void> {
+  await query(
+    `update talks set version = version + 1, sections = (
+       select jsonb_agg(
+         case when s->>'id' = $2 and s->>'script' = $3 then jsonb_set(s, '{judged}', $4::jsonb) else s end order by n)
+       from jsonb_array_elements(sections) with ordinality as e(s, n))
+     where code = $1`,
+    [code, id, script, JSON.stringify(judged)],
+  );
+}
+
+const isPositions = (list: unknown) =>
+  Array.isArray(list) && list.length <= 1000 && list.every((n) => Number.isInteger(n) && n >= 0);
 
 export async function act(code: string, a: Action): Promise<void> {
   const byCode = `(select id from talks where code = $1)`;
@@ -173,14 +191,13 @@ export async function act(code: string, a: Action): Promise<void> {
       );
       return;
     case "strike":
-      if (!Array.isArray(a.struck) || a.struck.length > 1000 || !a.struck.every((n) => Number.isInteger(n) && n >= 0))
-        throw new BadRequest("Couldn't read which sentences to leave out.");
+      if (![a.struck, a.shortened].every(isPositions)) throw new BadRequest("Couldn't read which sentences to cut.");
       await query(
         `update talks set version = version + 1, sections = (
-           select jsonb_agg(case when s->>'id' = $2 then jsonb_set(s, '{struck}', $3::jsonb) else s end order by n)
+           select jsonb_agg(case when s->>'id' = $2 then s || $3::jsonb else s end order by n)
            from jsonb_array_elements(sections) with ordinality as e(s, n))
          where code = $1`,
-        [code, a.id, JSON.stringify(a.struck)],
+        [code, a.id, JSON.stringify({ struck: a.struck, shortened: a.shortened })],
       );
       return;
     case "cap":
@@ -194,12 +211,8 @@ export async function act(code: string, a: Action): Promise<void> {
       if (!talk || !run || run.id !== a.run || run.kind !== "rehearsal") return; // a teammate got there first
       const { cuts } = allocate(run.sections, spentSeconds(run), talk.limitSec, talk.capPct);
       const next = run.sections.map((s, i) => {
-        const planned = talk.sections.find((t) => t.id === s.id);
-        return {
-          ...s,
-          planSec: Math.max(1, cuts[i].targetSec),
-          script: kept(planned?.script ?? "", planned?.struck),
-        };
+        const planned = talk.sections.find((t) => t.id === s.id) ?? s;
+        return { ...s, planSec: Math.max(1, cuts[i].targetSec), ...settle(planned) };
       });
       await query(
         `with used as (
@@ -219,7 +232,7 @@ export async function act(code: string, a: Action): Promise<void> {
            returning talk_id
          )
          update talks set version = version + 1, sections = (
-           select jsonb_agg(s - 'struck' order by n) from jsonb_array_elements(sections) with ordinality as e(s, n))
+           select jsonb_agg(s - '{struck,shortened}'::text[] order by n) from jsonb_array_elements(sections) with ordinality as e(s, n))
          from r where talks.id = r.talk_id`,
         [code, a.run],
       );
