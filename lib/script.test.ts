@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { Section } from "./allocate";
 import { sampleSections, sampleSpent } from "./sample";
-import { linesOf, savedSec, sentencesOf, settle, suggest } from "./script";
+import { estimate, linesOf, savedSec, sentencesOf, settle, suggest } from "./script";
 
 const part = (script: string, more: Partial<Section> = {}): Section => ({
   id: "s1", speaker: "Ana", title: "", planSec: 60, locked: false, script, ...more,
@@ -61,4 +61,9 @@ it("suggests around what the speaker crossed out or brought back", () => {
   const leaning = judged.map((j, i) => ({ ...j, leansOn: i === 2 ? 1 : -1 }));
   expect(suggest(s({ judged: leaning, struck: [1] }), 60, 45)).toEqual(["keep", "drop", "drop", "keep"]);
   expect(suggest(s({ judged: leaning, struck: [1], kept: [2] }), 60, 45)).toEqual(["keep", "drop", "keep", "keep"]);
+});
+
+it("estimates a part from its script, and takes the plan where there is none", () => {
+  const say = (n: number) => Array.from({ length: n }, () => "word").join(" ");
+  expect(estimate([part(say(260)), part("  ", { planSec: 45 }), part("Hi.")])).toEqual([120, 45, 1]);
 });

@@ -129,6 +129,32 @@ test("a new team: create, rehearse, edit clash, discard", async ({ browser }) =>
   await expect(a.getByRole("button", { name: "Create talk" })).toBeEnabled();
 });
 
+test("a new team with scripts sees who cuts what before any rehearsal", async ({ browser }) => {
+  const a = await (await browser.newContext(phone)).newPage();
+  await a.goto("/");
+  await a.getByRole("button", { name: "Start your own talk" }).click();
+  await a.getByRole("textbox", { name: "Talk", exact: true }).fill("Demo day");
+  await a.getByLabel("Time limit").fill("2:00");
+  for (const [i, name] of ["Ana", "Bo", "Cy"].entries()) {
+    await a.getByLabel("Speaker").nth(i).fill(name);
+    await a.getByLabel("Time", { exact: true }).nth(i).fill("0:40");
+  }
+  // 130 words take a minute: Ana needs 1:00, and Bo and Cy keep their planned 0:40.
+  await a.getByLabel("Script or notes").first().fill("One two three four five. ".repeat(26));
+  await a.getByRole("button", { name: "Create talk" }).click();
+  await a.getByRole("button", { name: "Estimate from the scripts" }).click();
+  await expect(a.getByRole("heading", { name: "You'd run 0:20 over" })).toBeVisible();
+  await expect(a.getByText("Needs 20 seconds more than planned")).toBeVisible();
+  await a.getByText("Ana", { exact: true }).and(a.locator(".who label")).click();
+  await expect(a.getByRole("heading", { name: /^Ana, cut/ })).toBeVisible();
+  await a.locator(".line").first().click();
+  await expect(a.getByRole("heading", { name: /found/ })).toBeVisible();
+  await shot(a, "17-estimate");
+  await a.getByRole("button", { name: "Use these times" }).click();
+  await expect(a.getByRole("heading", { name: /^The plan/ })).toBeVisible();
+  await expect(a.getByText("Rehearsals so far")).toHaveCount(0);
+});
+
 test("a wrong link says so, and the API refuses bad input", async ({ page, request }) => {
   await page.goto("/t/aaaaaaaaaaaa");
   await expect(page.getByRole("heading", { name: "No talk at this link" })).toBeVisible();

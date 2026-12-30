@@ -3,15 +3,17 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { allocate, type Cut, type Section, spentSeconds } from "@/lib/allocate";
 import { clock, gel, words } from "@/lib/format";
-import { linesOf, savedSec } from "@/lib/script";
+import { linesOf, PACE, savedSec } from "@/lib/script";
 import type { Action, Run, Talk } from "@/lib/types";
 import { Clock } from "./clock";
 import { Trim } from "./trim";
 
 /** Why this section got the number it got. */
-export function reason(s: Section, c: Cut, over: boolean): string {
+export function reason(s: Section, c: Cut, over: boolean, estimated: boolean): string {
   const ran = c.spentSec - s.planSec;
-  const pace = ran > 0 ? `Ran ${words(ran)} past plan` : "Kept to plan";
+  const pace = estimated
+    ? ran > 0 ? `Needs ${words(ran)} more than planned` : "Fits the plan"
+    : ran > 0 ? `Ran ${words(ran)} past plan` : "Kept to plan";
   if (!over) return `${pace}.`;
   if (s.locked) return `${pace}. Locked, so nothing is cut.`;
   const most = c.atCap ? " That is the most anyone can lose." : "";
@@ -47,14 +49,15 @@ export function Result({ talk, run, me, busy, act, judge, children }: Props) {
         {!over
           ? overSec === 0
             ? "Right on time"
-            : `You finished with ${clock(-overSec)} to spare`
+            : `${run.estimated ? "You'd finish" : "You finished"} with ${clock(-overSec)} to spare`
           : !me
-            ? `You ran ${clock(overSec)} over`
+            ? `${run.estimated ? "You'd run" : "You ran"} ${clock(overSec)} over`
             : myCut > 0
               ? `${me}, cut ${words(myCut)}`
               : `${me}, you're fine as you are`}
       </h1>
       {children}
+      {run.estimated && <p>Estimated at {PACE} words a minute. A rehearsal will use each speaker's own pace.</p>}
       {shortSec > 0 && (
         <p className="error" role="status">
           Still {words(shortSec)} over. Raise the most anyone can lose
@@ -72,7 +75,7 @@ export function Result({ talk, run, me, busy, act, judge, children }: Props) {
               <div>
                 <strong>{s.speaker}</strong>
                 <p>{s.title}</p>
-                <p>{reason(s, cuts[i], over)}</p>
+                <p>{reason(s, cuts[i], over, run.estimated)}</p>
                 {over && (
                   <label className="lock">
                     <input

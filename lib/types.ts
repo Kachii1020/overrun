@@ -10,6 +10,8 @@ export type Run = {
   elapsedSec: number;
   totalSec: number | null;
   settled: boolean;
+  /** Worked out from the scripts instead of timed. */
+  estimated: boolean;
 };
 
 export type Talk = {
@@ -35,6 +37,7 @@ export type Draft = Pick<Talk, "title" | "limitSec" | "capPct" | "sections">;
 /** Everything a teammate can do besides editing the plan. */
 export type Action =
   | { do: "start"; kind: Run["kind"]; fast?: boolean }
+  | { do: "estimate" }
   | { do: "next"; run: string; from: number; agoSec?: number }
   | { do: "stop"; run: string }
   | { do: "lock"; run: string; id: string; locked: boolean }

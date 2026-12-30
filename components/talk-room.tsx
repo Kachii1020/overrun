@@ -137,6 +137,11 @@ export function TalkRoom({ initial }: { initial: Talk }) {
                 >
                   Start a rehearsal
                 </button>
+                {!talk.isSample && talk.sections.some((s) => s.script) && (
+                  <button className="button quiet" disabled={busy} onClick={() => act({ do: "estimate" })}>
+                    Estimate from the scripts
+                  </button>
+                )}
                 {!talk.isSample && (
                   <button className="button quiet" disabled={busy} onClick={() => start("live")}>Go live</button>
                 )}

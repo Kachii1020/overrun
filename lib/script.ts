@@ -56,6 +56,13 @@ export function suggest(s: Section, spentSec: number, targetSec: number): Choice
   return sentences.map((_, i) => (out.has(i) ? "drop" : (chosen[open.indexOf(i)] ?? "keep")));
 }
 
+/** A steady pace for a talk, in words a minute, until a rehearsal shows the speaker's own. */
+export const PACE = 130;
+
+/** How long each part should take to say. One without a script is taken at its plan. */
+export const estimate = (sections: Section[]): number[] =>
+  sections.map((s) => (s.script?.trim() ? Math.max(1, Math.round((count(s.script) * 60) / PACE)) : s.planSec));
+
 /** Whole sentences to leave out, for someone already on stage or about to be: no new wording to learn. */
 export function skipNow(s: Section, planSec: number, givenSec: number): string[] {
   const judged = judgedOf(s);

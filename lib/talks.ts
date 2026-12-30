@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { allocate, type Section, spentSeconds } from "./allocate";
 import { query } from "./db";
 import { canJudge } from "./judge";
-import { settle } from "./script";
+import { estimate, settle } from "./script";
 import { sampleSections, sampleSpent, sampleTitle } from "./sample";
 import type { Judgement } from "./shorten";
 import type { Action, Draft, Run, Talk } from "./types";
@@ -21,14 +21,16 @@ type RunRow = {
   elapsed: number;
   total_sec: string | null;
   settled: boolean;
+  estimated: boolean;
 };
 
-const RUN = `id, kind, speed, sections, marks, settled, total_sec,
+const RUN = `id, kind, speed, sections, marks, settled, estimated, total_sec,
   (extract(epoch from clock_timestamp() - started_at) * speed)::float8 as elapsed`;
 
 const toRun = (r: RunRow): Run => ({
   id: r.id,
   kind: r.kind,
+  estimated: r.estimated,
   speed: r.speed,
   sections: r.sections,
   marks: r.marks,
@@ -64,12 +66,17 @@ export async function createTalk(draft: Draft): Promise<string> {
   return code;
 }
 
+/** The second each part begins, and the whole length. */
+const timeline = (spent: number[]) => ({
+  marks: spent.map((_, i) => spent.slice(0, i).reduce((a, b) => a + b, 0)),
+  total: spent.reduce((a, b) => a + b, 0),
+});
+
 /** A fresh copy of the sample team, with one rehearsal already recorded. */
 export async function createSample(): Promise<string> {
   await checkRoom();
   const code = newCode();
-  const marks = sampleSpent.map((_, i) => sampleSpent.slice(0, i).reduce((a, b) => a + b, 0));
-  const total = sampleSpent.reduce((a, b) => a + b, 0);
+  const { marks, total } = timeline(sampleSpent);
   await query(
     `with t as (
        insert into talks (code, title, limit_sec, sections, is_sample) values ($1, $2, 600, $3, true) returning id
@@ -109,7 +116,7 @@ export async function getTalk(code: string): Promise<Talk | null> {
     version: t.version,
     open: runs.find((r) => r.totalSec === null) ?? null,
     last: finished[0] && !finished[0].settled ? finished[0] : null,
-    history: finished.filter((r) => r.kind === "rehearsal").map((r) => Math.round(r.totalSec ?? 0)).reverse(),
+    history: finished.filter((r) => r.kind === "rehearsal" && !r.estimated).map((r) => Math.round(r.totalSec ?? 0)).reverse(),
   };
 }
 
@@ -157,6 +164,20 @@ export async function act(code: string, a: Action): Promise<void> {
         [code, a.kind, a.fast === true],
       );
       return;
+    case "estimate": {
+      const talk = await getTalk(code);
+      if (!talk) return;
+      if (!talk.sections.some((s) => s.script)) throw new BadRequest("Add a script to at least one part first.");
+      const { marks, total } = timeline(estimate(talk.sections));
+      // Only for the plan it was worked out from, and never over a run in progress.
+      await query(
+        `insert into runs (talk_id, kind, estimated, sections, marks, total_sec)
+         select id, 'rehearsal', true, ${BARE("sections")}, $3, $4 from talks
+         where code = $1 and version = $2 and not exists (select 1 from runs where talk_id = talks.id and total_sec is null)`,
+        [code, talk.version, JSON.stringify(marks), total],
+      );
+      return;
+    }
     case "next":
       // `from` is the section the tapper saw, so a double tap moves on only once.
       // A listening phone needs a few words to be sure, so it says how long ago the change was.
